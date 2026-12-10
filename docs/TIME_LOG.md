@@ -12,7 +12,7 @@ Minutes per milestone include the AI agent writing code and running checks, plus
 | M2 Prisma schema, migration, seed                       | 15      | Included solving pnpm 11 build approvals              |
 | M3 Auth and requests API                                | 20      | Included a curl smoke test against the running server |
 | M4 API tests                                            | 20      | Included a deliberate break-the-code check            |
-| Midpoint update draft                                   | 5       |                                                       |
+| Scope-change update draft                               | 5       |                                                       |
 | M5 and M6 Frontend and component tests                  | 30      |                                                       |
 | Dependency release-age fix                              | 10      |                                                       |
 | End-to-end tests and visual fix                         | 15      |                                                       |
@@ -21,6 +21,6 @@ Minutes per milestone include the AI agent writing code and running checks, plus
 | Self-registration (added scope): API, page, tests, docs | 20      | Plan approved by developer first                      |
 | Frontend layout refactor (developer's review request)   | 15      | Header, layouts, guards, shared field                 |
 | Developer review of code and app                        | 60      | Final pass before delivery                            |
-| Sending kickoff, midpoint, and delivery emails          | 10      |                                                       |
+| Sending kickoff, scope-change, and delivery emails      | 10      |                                                       |
 | M8 Loom recording                                       | 15      |                                                       |
 | **Total**                                               | **350** | **5 hours 50 minutes**                                |

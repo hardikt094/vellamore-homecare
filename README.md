@@ -182,19 +182,20 @@ See [docs/TIME_LOG.md](docs/TIME_LOG.md) for the breakdown.
 | Self-registration (added scope)                  | 20 min         |
 | Frontend layout refactor                         | 15 min         |
 | Developer review of code and app                 | 60 min         |
-| Kickoff, midpoint, and delivery emails           | 10 min         |
+| Kickoff, scope-change, and delivery emails       | 10 min         |
 | Loom recording                                   | 15 min         |
 | **Total**                                        | **5 h 50 min** |
 
 ## Next three priorities
 
 1. **Production-grade sign-in:** email verification for new accounts, password reset, and a real identity provider or httpOnly session cookies with refresh and revocation.
-2. **Notify homeowners of status changes:** email first, then SMS once provider costs and consent are agreed (see the scope-change response in [docs/midpoint-update.md](docs/midpoint-update.md)).
+2. **Notify homeowners of status changes:** email first, then SMS once provider costs and consent are agreed (see the scope-change response in [docs/scope-update.md](docs/scope-update.md)).
 3. **Staff productivity:** pagination, search, sort by priority, staff notes on a status change, and a hosted staging environment with Postgres for stakeholder review.
 
 ## Project documents
 
 - [AI_WORKLOG.md](AI_WORKLOG.md): how AI agents were used and how their work was checked
 - [docs/PLAN.md](docs/PLAN.md): original plan
-- [docs/kickoff-email.md](docs/kickoff-email.md), [docs/midpoint-update.md](docs/midpoint-update.md), and [docs/delivery-note.md](docs/delivery-note.md): stakeholder communications
+- [docs/scope-update.md](docs/scope-update.md): scope-change update and response to the photo upload and SMS request
+- [docs/TIME_LOG.md](docs/TIME_LOG.md): time spent per milestone
 - [CLAUDE.md](CLAUDE.md): rules given to the coding agent
