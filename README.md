@@ -175,12 +175,13 @@ Every field has a visible label. Errors are linked with `aria-describedby` and a
 
 See [docs/TIME_LOG.md](docs/TIME_LOG.md) for the breakdown.
 
-| Activity                                                                      | Time                           |
-| ----------------------------------------------------------------------------- | ------------------------------ |
-| Reading the brief and planning (with the developer)                           | 66 min                         |
-| Build, tests, review, fixes, and docs (agent, wall clock, 13:00 to 13:26 IST) | 26 min                         |
-| Self-registration, added after delivery (agent, 13:43 to 13:50 IST)           | 7 min                          |
-| Developer review, emails, and Loom                                            | _To be added by the developer_ |
+| Activity                                                                      | Time                                                           |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Reading the brief and planning (with the developer)                           | 66 min                                                         |
+| Build, tests, review, fixes, and docs (agent, wall clock, 13:00 to 13:26 IST) | 26 min                                                         |
+| Self-registration, added after delivery (agent, 13:43 to 13:50 IST)           | 7 min                                                          |
+| Frontend layout refactor (agent, 14:46 to 14:49 IST)                          | 3 min                                                          |
+| Developer review, emails, and Loom                                            | See the developer rows in [docs/TIME_LOG.md](docs/TIME_LOG.md) |
 
 ## Next three priorities
 
