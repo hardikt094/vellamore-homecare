@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Home, LogOut } from 'lucide-react';
 import { useAuthStore } from '../features/auth/auth-store';
 import { LoginPage } from '../features/auth/LoginPage';
+import { RegisterPage } from '../features/auth/RegisterPage';
 import { ListPage } from '../features/requests/pages/ListPage';
 import { NewRequestPage } from '../features/requests/pages/NewRequestPage';
 import { DetailPage } from '../features/requests/pages/DetailPage';
@@ -73,6 +74,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route path="/requests" element={<ListPage />} />
