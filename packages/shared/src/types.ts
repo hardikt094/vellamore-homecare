@@ -1,0 +1,65 @@
+import type { Priority, Role, Status } from './enums';
+
+export interface PublicUser {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  householdId: string | null;
+}
+
+export interface LoginResponse {
+  token: string;
+  user: PublicUser;
+}
+
+export interface UserSummary {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+export interface StatusEventDto {
+  id: string;
+  fromStatus: Status | null;
+  toStatus: Status;
+  actor: UserSummary;
+  createdAt: string;
+}
+
+export interface RequestSummaryDto {
+  id: string;
+  title: string;
+  priority: Priority;
+  status: Status;
+  householdName: string;
+  createdBy: UserSummary;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RequestDetailDto extends RequestSummaryDto {
+  description: string;
+  history: StatusEventDto[];
+}
+
+export const ERROR_CODES = [
+  'VALIDATION_ERROR',
+  'UNAUTHENTICATED',
+  'INVALID_CREDENTIALS',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'INVALID_TRANSITION',
+  'CONFLICT',
+  'RATE_LIMITED',
+  'INTERNAL_ERROR',
+] as const;
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+export interface ApiErrorBody {
+  error: {
+    code: ErrorCode;
+    message: string;
+    details?: Record<string, string[]>;
+  };
+}
