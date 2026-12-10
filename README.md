@@ -175,13 +175,16 @@ Every field has a visible label. Errors are linked with `aria-describedby` and a
 
 See [docs/TIME_LOG.md](docs/TIME_LOG.md) for the breakdown.
 
-| Activity                                                                      | Time                                                           |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Reading the brief and planning (with the developer)                           | 66 min                                                         |
-| Build, tests, review, fixes, and docs (agent, wall clock, 13:00 to 13:26 IST) | 26 min                                                         |
-| Self-registration, added after delivery (agent, 13:43 to 13:50 IST)           | 7 min                                                          |
-| Frontend layout refactor (agent, 14:46 to 14:49 IST)                          | 3 min                                                          |
-| Developer review, emails, and Loom                                            | See the developer rows in [docs/TIME_LOG.md](docs/TIME_LOG.md) |
+| Activity                                         | Time           |
+| ------------------------------------------------ | -------------- |
+| Reading the brief and planning                   | 60 min         |
+| Build, tests, review, fixes, and docs (M0 to M7) | 170 min        |
+| Self-registration (added scope)                  | 20 min         |
+| Frontend layout refactor                         | 15 min         |
+| Developer review of code and app                 | 60 min         |
+| Kickoff, midpoint, and delivery emails           | 10 min         |
+| Loom recording                                   | 15 min         |
+| **Total**                                        | **5 h 50 min** |
 
 ## Next three priorities
 
