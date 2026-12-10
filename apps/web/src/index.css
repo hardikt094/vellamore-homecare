@@ -8,10 +8,16 @@
   --color-brand-800: #134739;
 }
 
-/* Visible focus for keyboard users everywhere. */
-:focus-visible {
-  outline: 3px solid var(--color-brand-600);
-  outline-offset: 2px;
+/*
+ * Visible focus for keyboard users everywhere. Kept in the base layer so utilities
+ * can override it, and skipped for elements that only receive focus from code
+ * (page headings use tabindex="-1" so screen readers announce the new page).
+ */
+@layer base {
+  :focus-visible:not([tabindex='-1']) {
+    outline: 3px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
