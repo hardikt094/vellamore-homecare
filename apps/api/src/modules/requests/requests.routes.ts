@@ -13,8 +13,8 @@ export function requestsRoutes(deps: { service: RequestsService; authenticate: R
   router.use(deps.authenticate);
 
   router.get('/', async (req, res) => {
-    const { status } = parseOrThrow(listRequestsQuerySchema, req.query);
-    res.json({ requests: await deps.service.list(currentUser(req), status) });
+    const query = parseOrThrow(listRequestsQuerySchema, req.query);
+    res.json(await deps.service.list(currentUser(req), query));
   });
 
   router.post('/', requireRole('HOMEOWNER'), async (req, res) => {

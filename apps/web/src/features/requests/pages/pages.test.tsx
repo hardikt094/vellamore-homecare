@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import type { RequestDetailDto, RequestSummaryDto } from '@vellamore/shared';
+import type { RequestDetailDto, RequestListResponse, RequestSummaryDto } from '@vellamore/shared';
 import { alice, mockApi, renderPage, staff } from '../../../test/utils';
 import { ListPage } from './ListPage';
 import { DetailPage } from './DetailPage';
@@ -16,6 +16,22 @@ const summary: RequestSummaryDto = {
   createdAt: '2026-12-10T08:00:00.000Z',
   updatedAt: '2026-12-10T08:00:00.000Z',
 };
+
+/** A list response; by default everything fits on one page. */
+function listBody(
+  requests: RequestSummaryDto[],
+  page: Partial<Omit<RequestListResponse, 'requests'>> = {},
+): RequestListResponse {
+  return { requests, page: 1, pageSize: 20, total: requests.length, totalPages: 1, ...page };
+}
+
+/** `count` distinct summaries, for pages of results. */
+const many = (count: number, offset = 0) =>
+  Array.from({ length: count }, (_, i) => ({
+    ...summary,
+    id: `r${offset + i + 1}`,
+    title: `Request ${offset + i + 1}`,
+  }));
 
 const detail: RequestDetailDto = {
   ...summary,
@@ -33,7 +49,7 @@ const detail: RequestDetailDto = {
 
 describe('ListPage', () => {
   it('shows an empty state with a call to action for a new homeowner', async () => {
-    mockApi({ 'GET /api/requests': { body: { requests: [] } } });
+    mockApi({ 'GET /api/requests': { body: listBody([]) } });
     renderPage(<ListPage />, { path: '/requests', url: '/requests', user: alice });
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading requests');
@@ -56,8 +72,8 @@ describe('ListPage', () => {
 
   it('applies the status filter from the URL and lets the user change it', async () => {
     const fetchMock = mockApi({
-      'GET /api/requests?status=NEW': { body: { requests: [summary] } },
-      'GET /api/requests': { body: { requests: [summary] } },
+      'GET /api/requests?status=NEW': { body: listBody([summary]) },
+      'GET /api/requests': { body: listBody([summary]) },
     });
     renderPage(<ListPage />, { path: '/requests', url: '/requests?status=NEW', user: staff });
 
@@ -70,11 +86,92 @@ describe('ListPage', () => {
   });
 
   it('hides the New request button from staff', async () => {
-    mockApi({ 'GET /api/requests': { body: { requests: [summary] } } });
+    mockApi({ 'GET /api/requests': { body: listBody([summary]) } });
     renderPage(<ListPage />, { path: '/requests', url: '/requests', user: staff });
 
     expect(await screen.findByRole('heading', { name: 'All requests' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /New request/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('ListPage pagination', () => {
+  it('hides the page controls when everything fits on one page', async () => {
+    mockApi({ 'GET /api/requests': { body: listBody([summary]) } });
+    renderPage(<ListPage />, { path: '/requests', url: '/requests', user: staff });
+
+    expect(await screen.findByText('Kitchen tap is leaking')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Pagination' })).not.toBeInTheDocument();
+    expect(screen.getByText('Showing 1–1 of 1 requests')).toBeInTheDocument();
+  });
+
+  it('moves to the next page, loads it, and returns focus to the heading', async () => {
+    const fetchMock = mockApi({
+      'GET /api/requests': { body: listBody(many(20), { total: 45, totalPages: 3 }) },
+      'GET /api/requests?page=2': {
+        body: listBody(many(20, 20), { page: 2, total: 45, totalPages: 3 }),
+      },
+    });
+    renderPage(<ListPage />, { path: '/requests', url: '/requests', user: staff });
+
+    const nav = await screen.findByRole('navigation', { name: 'Pagination' });
+    expect(nav).toHaveTextContent('Page 1 of 3');
+    expect(screen.getByText('Previous').closest('[aria-disabled="true"]')).not.toBeNull();
+    expect(screen.getByText('Showing 1–20 of 45 requests')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Next' }));
+
+    expect(await screen.findByText('Request 21')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/requests?page=2', expect.anything());
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveTextContent('Page 2 of 3');
+    expect(screen.getByText('Showing 21–40 of 45 requests')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Previous' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'All requests' })).toHaveFocus();
+  });
+
+  it('disables Next on the last page', async () => {
+    mockApi({
+      'GET /api/requests?page=3': {
+        body: listBody(many(5, 40), { page: 3, total: 45, totalPages: 3 }),
+      },
+    });
+    renderPage(<ListPage />, { path: '/requests', url: '/requests?page=3', user: staff });
+
+    expect(await screen.findByText('Request 41')).toBeInTheDocument();
+    expect(screen.getByText('Next').closest('[aria-disabled="true"]')).not.toBeNull();
+    expect(screen.getByText('Showing 41–45 of 45 requests')).toBeInTheDocument();
+  });
+
+  it('starts again at page 1 when the filter changes', async () => {
+    const fetchMock = mockApi({
+      'GET /api/requests?status=NEW&page=2': {
+        body: listBody(many(5, 20), { page: 2, total: 25, totalPages: 2 }),
+      },
+      'GET /api/requests': { body: listBody([summary]) },
+    });
+    renderPage(<ListPage />, {
+      path: '/requests',
+      url: '/requests?status=NEW&page=2',
+      user: staff,
+    });
+
+    expect(await screen.findByText('Request 21')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+
+    expect(await screen.findByText('Kitchen tap is leaking')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/requests', expect.anything());
+  });
+
+  it('shows the last page when the link points past the end', async () => {
+    const fetchMock = mockApi({
+      'GET /api/requests?page=9': { body: listBody([], { page: 9, total: 25, totalPages: 2 }) },
+      'GET /api/requests?page=2': {
+        body: listBody(many(5, 20), { page: 2, total: 25, totalPages: 2 }),
+      },
+    });
+    renderPage(<ListPage />, { path: '/requests', url: '/requests?page=9', user: staff });
+
+    expect(await screen.findByText('Request 21')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/requests?page=2', expect.anything());
   });
 });
 

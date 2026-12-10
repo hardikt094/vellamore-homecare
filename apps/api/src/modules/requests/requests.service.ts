@@ -3,8 +3,10 @@ import {
   nextStatus,
   STATUS_LABELS,
   type CreateRequestInput,
+  type ListRequestsQuery,
   type PublicUser,
   type RequestDetailDto,
+  type RequestListResponse,
   type RequestSummaryDto,
   type Status,
 } from '@vellamore/shared';
@@ -66,13 +68,32 @@ function visibleTo(user: PublicUser) {
 
 export function requestsService(prisma: PrismaClient) {
   return {
-    async list(user: PublicUser, status?: Status): Promise<RequestSummaryDto[]> {
-      const rows = await prisma.request.findMany({
-        where: { ...visibleTo(user), ...(status ? { status } : {}) },
-        include: summaryInclude,
-        orderBy: { createdAt: 'desc' },
-      });
-      return rows.map(toSummary);
+    async list(
+      user: PublicUser,
+      { status, page, pageSize }: ListRequestsQuery,
+    ): Promise<RequestListResponse> {
+      // The count and the page use the same scope, so a homeowner's total only counts
+      // their own household. One transaction keeps the total consistent with the rows.
+      const where = { ...visibleTo(user), ...(status ? { status } : {}) };
+      const [total, rows] = await prisma.$transaction([
+        prisma.request.count({ where }),
+        prisma.request.findMany({
+          where,
+          include: summaryInclude,
+          // The id tie-breaker keeps the order stable when rows share a timestamp,
+          // so no request is repeated or skipped between pages.
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+      ]);
+      return {
+        requests: rows.map(toSummary),
+        page,
+        pageSize,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      };
     },
 
     async get(user: PublicUser, id: string): Promise<RequestDetailDto> {

@@ -43,6 +43,15 @@ export interface RequestSummaryDto {
   updatedAt: string;
 }
 
+/** One page of requests. `totalPages` is at least 1, even when there are no requests. */
+export interface RequestListResponse {
+  requests: RequestSummaryDto[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface RequestDetailDto extends RequestSummaryDto {
   description: string;
   history: StatusEventDto[];

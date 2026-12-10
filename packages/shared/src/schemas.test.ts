@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { listRequestsQuerySchema, loginSchema, PASSWORD_MIN, registerSchema } from './schemas';
+import {
+  listRequestsQuerySchema,
+  loginSchema,
+  PAGE_SIZE_DEFAULT,
+  PAGE_SIZE_MAX,
+  PASSWORD_MIN,
+  registerSchema,
+} from './schemas';
 
 const validRegistration = {
   name: 'Dana Reed',
@@ -46,6 +53,26 @@ describe('loginSchema', () => {
 });
 
 describe('listRequestsQuerySchema', () => {
+  it('defaults to the first page of the default size', () => {
+    expect(listRequestsQuerySchema.parse({})).toEqual({ page: 1, pageSize: PAGE_SIZE_DEFAULT });
+  });
+
+  it('reads page numbers from query string text', () => {
+    expect(listRequestsQuerySchema.parse({ page: '3', pageSize: '10' })).toMatchObject({
+      page: 3,
+      pageSize: 10,
+    });
+  });
+
+  it('explains an invalid page and page size', () => {
+    expect(messagesFor(listRequestsQuerySchema.safeParse({ page: '0' }))).toEqual([
+      'Page must be a whole number of 1 or more',
+    ]);
+    expect(
+      messagesFor(listRequestsQuerySchema.safeParse({ pageSize: String(PAGE_SIZE_MAX + 1) })),
+    ).toEqual([`Page size must be a whole number from 1 to ${PAGE_SIZE_MAX}`]);
+  });
+
   it('explains an unknown status filter', () => {
     expect(messagesFor(listRequestsQuerySchema.safeParse({ status: 'DONE' }))).toEqual([
       'Status filter must be NEW, IN_PROGRESS, or COMPLETE',

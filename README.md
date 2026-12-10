@@ -29,7 +29,7 @@ Open http://localhost:5173 and sign in with a demo account (the sign-in page has
 ## Tests
 
 ```bash
-pnpm test          # shared rules, API, and web component tests (94 tests)
+pnpm test          # shared rules, API, and web component tests (114 tests)
 pnpm test:e2e      # Playwright end-to-end tests in Google Chrome (3 tests)
 pnpm typecheck     # TypeScript, all packages
 pnpm lint          # ESLint, including accessibility rules
@@ -39,13 +39,13 @@ pnpm lint          # ESLint, including accessibility rules
 
 ### Actual results (2026-12-10, macOS, Node 22.23.2)
 
-| Suite                                                                         | Result                           |
-| ----------------------------------------------------------------------------- | -------------------------------- |
-| Shared status rules and schemas                                               | 11 passed (11) in 2 files        |
-| API: workflow, validation, transitions, access, hardening, registration, seed | 59 passed (59) in 7 files        |
-| Web components, layout, route guards, and API client session handling         | 24 passed (24) in 5 files        |
-| End-to-end (real Chrome, real API and database)                               | 3 passed (3)                     |
-| `pnpm typecheck` / `pnpm lint`                                                | 3 of 3 packages pass, 0 warnings |
+| Suite                                                                                     | Result                           |
+| ----------------------------------------------------------------------------------------- | -------------------------------- |
+| Shared status rules and schemas                                                           | 14 passed (14) in 2 files        |
+| API: workflow, validation, transitions, access, hardening, registration, seed, pagination | 71 passed (71) in 8 files        |
+| Web components, layout, route guards, pagination, and API client session handling         | 29 passed (29) in 5 files        |
+| End-to-end (real Chrome, real API and database)                                           | 3 passed (3)                     |
+| `pnpm typecheck` / `pnpm lint`                                                            | 3 of 3 packages pass, 0 warnings |
 
 How the brief's required checks map to tests:
 
@@ -58,6 +58,7 @@ How the brief's required checks map to tests:
 | Staff-only updates              | `apps/api/test/access.test.ts` and `hardening.test.ts` (a role change takes effect on the next request) |
 | Registration (added scope)      | `apps/api/test/register.test.ts`, `RegisterPage.test.tsx`, and the end-to-end registration test         |
 | Seed never deletes data         | `apps/api/test/seed.test.ts`                                                                            |
+| Pagination                      | `apps/api/test/pagination.test.ts` and the pagination tests in `pages.test.tsx`                         |
 | Cached data cleared on sign-out | `apps/web/src/lib/api-client.test.ts` and `apps/web/src/app/layout.test.tsx`                            |
 
 To confirm the access tests really protect the rules, the household filter and the staff-only check were temporarily removed: 5 tests failed, then all passed again once the code was restored. See [AI_WORKLOG.md](AI_WORKLOG.md).
@@ -92,7 +93,7 @@ apps/web/src/
     ui/            Button, Card, PageHeading, and loading/error/empty states
   features/
     auth/          sign-in and register pages, session store
-    requests/      list, new, and detail pages, form, badges, filter, API hooks
+    requests/      list, new, and detail pages, form, badges, filter, pagination, API hooks
   lib/             API client, query client (drops cached data when the user changes), date formatting
 ```
 
@@ -119,16 +120,18 @@ Request   1──* StatusEvent *──1 User (actor)
 
 All responses are JSON. Errors always look like `{ "error": { "code", "message", "details?" } }`.
 
-| Method | Path                       | Who       | Success                                           | Errors                  |
-| ------ | -------------------------- | --------- | ------------------------------------------------- | ----------------------- |
-| POST   | `/api/auth/register`       | Anyone    | 201 `{ user }` (no token: the user then signs in) | 400, 409, 429           |
-| POST   | `/api/auth/login`          | Anyone    | `{ token, user }`                                 | 400, 401, 429           |
-| GET    | `/api/auth/me`             | Signed in | `{ user }`                                        | 401                     |
-| GET    | `/api/requests?status=NEW` | Signed in | `{ requests }` (homeowners: own household only)   | 400, 401                |
-| POST   | `/api/requests`            | Homeowner | 201 `{ request }`                                 | 400, 401, 403, 413      |
-| GET    | `/api/requests/:id`        | Signed in | `{ request }` with history                        | 401, 404                |
-| PATCH  | `/api/requests/:id/status` | Staff     | `{ request }` with history                        | 400, 401, 403, 404, 409 |
-| GET    | `/api/health`              | Anyone    | `{ status: "ok" }`                                |                         |
+| Method | Path                              | Who       | Success                                                                            | Errors                  |
+| ------ | --------------------------------- | --------- | ---------------------------------------------------------------------------------- | ----------------------- |
+| POST   | `/api/auth/register`              | Anyone    | 201 `{ user }` (no token: the user then signs in)                                  | 400, 409, 429           |
+| POST   | `/api/auth/login`                 | Anyone    | `{ token, user }`                                                                  | 400, 401, 429           |
+| GET    | `/api/auth/me`                    | Signed in | `{ user }`                                                                         | 401                     |
+| GET    | `/api/requests?status=NEW&page=2` | Signed in | `{ requests, page, pageSize, total, totalPages }` (homeowners: own household only) | 400, 401                |
+| POST   | `/api/requests`                   | Homeowner | 201 `{ request }`                                                                  | 400, 401, 403, 413      |
+| GET    | `/api/requests/:id`               | Signed in | `{ request }` with history                                                         | 401, 404                |
+| PATCH  | `/api/requests/:id/status`        | Staff     | `{ request }` with history                                                         | 400, 401, 403, 404, 409 |
+| GET    | `/api/health`                     | Anyone    | `{ status: "ok" }`                                                                 |                         |
+
+The list is paged: `page` starts at 1 and `pageSize` defaults to 5 (maximum 50). Requests are ordered newest first, with the id as a tie-breaker so no request repeats or goes missing between pages. The total uses the same household scope as the rows, so a homeowner's total never counts other households. A page past the end returns an empty list with the real total.
 
 `PATCH` takes `{ "status": "IN_PROGRESS" }`. The client names the target status rather than saying "advance", so a double click cannot skip a step: the second click gets a 409.
 
@@ -148,15 +151,16 @@ All responses are JSON. Errors always look like `{ "error": { "code", "message",
 
 ### Key design tradeoffs
 
-| Decision                                 | Why                                           | Cost                                                                                                                        |
-| ---------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Bearer token in `sessionStorage`         | Simple, easy to test, no CSRF handling needed | Readable by scripts if the page ever had an XSS bug. Production should use an httpOnly cookie.                              |
-| No refresh tokens or server-side logout  | Keeps auth small for a demo                   | A stolen token works until it expires (8 hours). Deleting a user or changing their role does take effect immediately.       |
-| 404 instead of 403 for other households  | Doesn't reveal that a request exists          | Slightly less specific error for the user                                                                                   |
-| Monorepo with a shared package           | One set of rules for UI and API               | A little more setup than two separate apps                                                                                  |
-| SQLite                                   | Zero setup for reviewers                      | Single writer, so not suited to many concurrent staff at scale. The Prisma schema moves to Postgres with a provider change. |
-| Prisma (developer's choice) over Drizzle | Familiar, mature migrations                   | Tests use a SQLite file rebuilt from migrations, reseeded before each test, and run one file at a time                      |
-| Filter in the URL, not in state          | Shareable links, the back button works        | None meaningful                                                                                                             |
+| Decision                                 | Why                                                          | Cost                                                                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Bearer token in `sessionStorage`         | Simple, easy to test, no CSRF handling needed                | Readable by scripts if the page ever had an XSS bug. Production should use an httpOnly cookie.                              |
+| No refresh tokens or server-side logout  | Keeps auth small for a demo                                  | A stolen token works until it expires (8 hours). Deleting a user or changing their role does take effect immediately.       |
+| 404 instead of 403 for other households  | Doesn't reveal that a request exists                         | Slightly less specific error for the user                                                                                   |
+| Monorepo with a shared package           | One set of rules for UI and API                              | A little more setup than two separate apps                                                                                  |
+| SQLite                                   | Zero setup for reviewers                                     | Single writer, so not suited to many concurrent staff at scale. The Prisma schema moves to Postgres with a provider change. |
+| Prisma (developer's choice) over Drizzle | Familiar, mature migrations                                  | Tests use a SQLite file rebuilt from migrations, reseeded before each test, and run one file at a time                      |
+| Filter and page in the URL, not in state | Shareable links, the back button works                       | None meaningful                                                                                                             |
+| Page numbers, not a cursor               | "Page 2 of 5" fits the URL and suits working through a queue | A request completed while someone is paging can shift later rows by one. A cursor would avoid that at scale.                |
 
 ### Accessibility
 
@@ -169,9 +173,10 @@ Every field has a visible label. Errors are linked with `aria-describedby` and a
 - **Registration reveals whether an email has an account** (the "already exists" message). This is a deliberate usability choice. With email verification in place, the response could be the same either way.
 - **One person per household:** each registration creates its own household. Family members can't share one yet (that needs an invitation flow).
 - **Rate limit behind a proxy:** the login limit keys on IP and `trust proxy` isn't set. Behind a load balancer, all users could share one limit.
-- **No pagination:** the list loads every request the user can see. Fine for a demo, not for thousands of requests.
+- **Pagination needs more than 5 requests to appear:** a page holds 5 and the seed has 3, so the page controls show up once 3 more requests are created (for example, by signing in as Alice and adding a few). The tests cover paging with 25 or more requests.
+- **No index for sorting by date yet:** SQLite handles this volume easily. An index on household and created date is the first step before moving to Postgres at scale.
 - **The "conflict" branch of a status update isn't directly tested.** SQLite runs transactions one after another, so the simultaneous-update test is caught by the transition rule (409 `INVALID_TRANSITION`) before reaching the conditional update (409 `CONFLICT`). The branch matters on databases with real concurrency.
-- **End-to-end tests need Google Chrome** and aren't run in CI. CI runs typecheck, lint, and the 94 unit, component, and API tests.
+- **End-to-end tests need Google Chrome** and aren't run in CI. CI runs typecheck, lint, and the 114 unit, component, and API tests.
 - **Times show in the viewer's time zone**, formatted in US English.
 
 ## Time spent
@@ -193,7 +198,7 @@ See [docs/TIME_LOG.md](docs/TIME_LOG.md) for the breakdown.
 
 1. **Production-grade sign-in:** email verification for new accounts, password reset, and a real identity provider or httpOnly session cookies with refresh and revocation.
 2. **Notify homeowners of status changes:** email first, then SMS once provider costs and consent are agreed (see the scope-change response in [docs/scope-update.md](docs/scope-update.md)).
-3. **Staff productivity:** pagination, search, sort by priority, staff notes on a status change, and a hosted staging environment with Postgres for stakeholder review.
+3. **Staff productivity:** search, sort by priority, staff notes on a status change, and a hosted staging environment with Postgres for stakeholder review.
 
 ## Project documents
 

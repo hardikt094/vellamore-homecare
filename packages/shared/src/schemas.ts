@@ -5,6 +5,8 @@ export const TITLE_MAX = 120;
 export const DESCRIPTION_MAX = 2000;
 export const EMAIL_MAX = 254;
 export const PASSWORD_MIN = 8;
+export const PAGE_SIZE_DEFAULT = 5;
+export const PAGE_SIZE_MAX = 50;
 
 const emailField = z
   .string({ error: 'Email is required' })
@@ -68,8 +70,21 @@ export const updateStatusSchema = z.object({
   status: z.enum(STATUSES, { error: 'Status must be NEW, IN_PROGRESS, or COMPLETE' }),
 });
 
+/** Query string values arrive as text, so page numbers are converted to numbers here. */
 export const listRequestsQuerySchema = z.object({
   status: z
     .enum(STATUSES, { error: 'Status filter must be NEW, IN_PROGRESS, or COMPLETE' })
     .optional(),
+  page: z.coerce
+    .number({ error: 'Page must be a whole number of 1 or more' })
+    .int('Page must be a whole number of 1 or more')
+    .min(1, 'Page must be a whole number of 1 or more')
+    .default(1),
+  pageSize: z.coerce
+    .number({ error: `Page size must be a whole number from 1 to ${PAGE_SIZE_MAX}` })
+    .int(`Page size must be a whole number from 1 to ${PAGE_SIZE_MAX}`)
+    .min(1, `Page size must be a whole number from 1 to ${PAGE_SIZE_MAX}`)
+    .max(PAGE_SIZE_MAX, `Page size must be a whole number from 1 to ${PAGE_SIZE_MAX}`)
+    .default(PAGE_SIZE_DEFAULT),
 });
+export type ListRequestsQuery = z.infer<typeof listRequestsQuerySchema>;

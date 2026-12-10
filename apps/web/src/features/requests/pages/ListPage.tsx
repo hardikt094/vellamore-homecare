@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ChevronRight, Plus } from 'lucide-react';
 import { STATUS_LABELS, STATUSES, type Status } from '@vellamore/shared';
@@ -6,10 +7,26 @@ import { Card, EmptyState, ErrorState, LoadingState, PageHeading } from '../../.
 import { formatDateTime } from '../../../lib/format';
 import { useRequests } from '../api';
 import { PriorityBadge, StatusBadge } from '../components/badges';
+import { Pagination } from '../components/Pagination';
 import { StatusFilter } from '../components/StatusFilter';
 
 function parseStatus(value: string | null): Status | undefined {
   return STATUSES.find((s) => s === value);
+}
+
+/** A page number from the URL. Anything that is not a whole number of 1 or more means page 1. */
+function parsePage(value: string | null): number {
+  const page = Number(value);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
+}
+
+/** The query string for a filter and page. Page 1 is left out to keep URLs short. */
+function listSearch(status: Status | undefined, page: number): string {
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (page > 1) params.set('page', String(page));
+  const query = params.toString();
+  return query ? `?${query}` : '?';
 }
 
 const newRequestLinkClass =
@@ -17,19 +34,37 @@ const newRequestLinkClass =
 
 export function ListPage() {
   const isStaff = useAuthStore((s) => s.user?.role === 'STAFF');
-  // The filter lives in the URL, so it survives reloads and works with the back button.
+  // The filter and page live in the URL, so they survive reloads and work with the back button.
   const [searchParams, setSearchParams] = useSearchParams();
   const status = parseStatus(searchParams.get('status'));
-  const { data: requests, isPending, isError, error, refetch, isFetching } = useRequests(status);
+  const page = parsePage(searchParams.get('page'));
+  const { data, isPending, isError, error, refetch, isFetching } = useRequests(status, page);
+  // Changes only when the user moves between pages, to send focus back to the heading.
+  const [pageVisits, setPageVisits] = useState(0);
 
+  // A changed filter starts again at page 1.
   const setStatus = (next: Status | undefined) =>
-    setSearchParams(next ? { status: next } : {}, { replace: true });
+    setSearchParams(listSearch(next, 1), { replace: true });
+
+  // The URL asked for a page past the end (for example, requests were completed since the
+  // link was made): show the last page that exists instead.
+  const lastPage = data?.totalPages;
+  useEffect(() => {
+    if (lastPage !== undefined && page > lastPage) {
+      setSearchParams(listSearch(status, lastPage), { replace: true });
+    }
+  }, [lastPage, page, status, setSearchParams]);
+
+  const firstShown = data ? (data.page - 1) * data.pageSize + 1 : 0;
+  const lastShown = data ? firstShown + data.requests.length - 1 : 0;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <PageHeading>{isStaff ? 'All requests' : 'My requests'}</PageHeading>
+          <PageHeading focusKey={pageVisits}>
+            {isStaff ? 'All requests' : 'My requests'}
+          </PageHeading>
           <p className="mt-1 text-slate-600">
             {isStaff
               ? 'Review requests from every household and move them forward.'
@@ -55,7 +90,7 @@ export function ListPage() {
             message={error.message}
             onRetry={() => void refetch()}
           />
-        ) : requests.length === 0 ? (
+        ) : data.requests.length === 0 ? (
           <EmptyState
             title={
               status ? `No ${STATUS_LABELS[status].toLowerCase()} requests` : 'No requests yet'
@@ -81,7 +116,7 @@ export function ListPage() {
           </EmptyState>
         ) : (
           <ul aria-busy={isFetching} className="divide-y divide-slate-200">
-            {requests.map((request) => (
+            {data.requests.map((request) => (
               <li key={request.id}>
                 <Link
                   to={`/requests/${request.id}`}
@@ -106,9 +141,20 @@ export function ListPage() {
         )}
       </Card>
 
-      {/* Announce result counts to screen readers when the filter changes. */}
+      {data && (
+        <Pagination
+          page={data.page}
+          totalPages={data.totalPages}
+          hrefFor={(target) => listSearch(status, target)}
+          onNavigate={() => setPageVisits((count) => count + 1)}
+        />
+      )}
+
+      {/* Announce result counts to screen readers when the filter or page changes. */}
       <p aria-live="polite" className="sr-only">
-        {requests && !isPending ? `${requests.length} requests shown` : ''}
+        {data && !isPending && data.total > 0
+          ? `Showing ${firstShown}–${lastShown} of ${data.total} requests`
+          : ''}
       </p>
     </div>
   );

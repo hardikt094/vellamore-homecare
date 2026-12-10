@@ -2,24 +2,27 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type {
   CreateRequestInput,
   RequestDetailDto,
-  RequestSummaryDto,
+  RequestListResponse,
   Status,
 } from '@vellamore/shared';
 import { api } from '../../lib/api-client';
 
 export const requestKeys = {
   all: ['requests'] as const,
-  list: (status?: Status) => ['requests', 'list', status ?? 'ALL'] as const,
+  list: (status?: Status, page = 1) => ['requests', 'list', status ?? 'ALL', page] as const,
   detail: (id: string) => ['requests', 'detail', id] as const,
 };
 
-export function useRequests(status?: Status) {
+export function useRequests(status: Status | undefined, page: number) {
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (page > 1) params.set('page', String(page));
+  const query = params.toString();
+  const search = query ? `?${query}` : '';
   return useQuery({
-    queryKey: requestKeys.list(status),
-    queryFn: () =>
-      api<{ requests: RequestSummaryDto[] }>(`/requests${status ? `?status=${status}` : ''}`).then(
-        (data) => data.requests,
-      ),
+    queryKey: requestKeys.list(status, page),
+    queryFn: () => api<RequestListResponse>(`/requests${search}`),
+    // Keep the current page on screen while the next one loads.
     placeholderData: keepPreviousData,
   });
 }
