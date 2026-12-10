@@ -31,4 +31,4 @@ pnpm test             # run all tests
 5. Every form field needs a visible `<label>`. Errors use `aria-describedby` and `role="alert"`. Everything must be keyboard reachable.
 6. Before saying a task is done, run `pnpm typecheck`, `pnpm lint`, and `pnpm test`, and report the real output.
 7. Never commit `.env`, `*.db` files, secrets, or the client brief (`*.docx`). Use synthetic data only.
-8. Commit with Conventional Commits after each green step. Never push.
+8. Do not commit or push. The developer commits manually. Suggest a Conventional Commit message instead.
