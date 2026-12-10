@@ -3,14 +3,15 @@
 How AI coding agents were used on this project, what they did, and how their work was checked.
 
 Legend for each entry:
+
 - **Agent:** work the AI agent did
 - **Human:** decisions and review by the developer
 - **Checks:** commands actually run and their real results
 
 ## Tools and models
 
-| Tool | Model | Used for |
-|---|---|---|
+| Tool                            | Model           | Used for                                                  |
+| ------------------------------- | --------------- | --------------------------------------------------------- |
 | Claude Code (VS Code extension) | Claude Opus 5.5 | Planning, implementation, running checks, commits, review |
 
 No AI feature is built into the app itself.
@@ -24,9 +25,11 @@ No AI feature is built into the app itself.
 - **Human:** Agreed to the agent's suggestion to keep the client's `.docx` out of the public repo.
 
 Representative prompt:
+
 > plan the project structure, what technology we are using for the frontend and backend and what libraries we will use in that ... will go with turbo mono repo? Is it correct? ... Do not start the implementation. Make a solid plan
 
 Output excerpt:
+
 > Yes, a monorepo is the right call. Turborepo is fine if you keep it minimal ... The frontend and backend share the same Zod schemas, types, and status rules.
 
 ### 2. Checking library versions before scaffolding (implementation)
@@ -63,9 +66,72 @@ Output excerpt:
   ```
 
   After restoring the code: `Tests  34 passed (34)`.
+
 - **Finding from that check:** "staff cannot create requests" still passed with the role check removed, because the service layer also refuses users without a household. This is intentional defense in depth.
 - **Honest limitation:** The "two simultaneous updates" test proves only one update wins. With SQLite, transactions run one after another, so the second request is rejected by the transition rule (409 `INVALID_TRANSITION`), not by the conditional-update branch (409 `CONFLICT`). That branch is there for databases with real concurrency and is not directly exercised by a test.
 
-### Human review (backend)
+### 5. Frontend (implementation)
 
-*To be filled in by the developer: what you reviewed in the diffs, anything you questioned or changed, and the commands you ran yourself.*
+- **Agent:** Built the sign-in, list, form, and detail pages, then ran typecheck, lint, and build.
+- **Agent self-correction from lint:** ESLint's React Compiler rule flagged React Hook Form's `watch()` as incompatible. Replaced it with `useWatch`, the library's recommended alternative.
+- **Agent self-correction from a failing test:** The staff "move to next status" component test failed. The agent diagnosed that the app was right and the test's fake API was wrong: after a status change, the app correctly refetches, but the fake always returned the original "New" request. Fixed the fake to keep state like a real server, rather than weakening the test or the app.
+
+### 6. A supply-chain safety check the agent had missed (correction)
+
+- **What happened:** The agent pinned the newest versions of every package. pnpm 11's supply-chain policy blocks versions less than a day old, and it silently added exemptions for `react-router@8.5.4` and `@hookform/resolvers@7.0.13`, both published the day before.
+- **Agent:** Noticed an unexpected change to `pnpm-workspace.yaml` before committing, investigated it, and checked publish dates with `npm view ... time`. Rather than keep the exemptions, it pinned the previous releases (8.5.3 and 7.0.12), read `pnpm clean --help` before running it, and rebuilt the lockfile from a fresh resolution. Then it reran all checks.
+- **Lesson:** "Latest" is not automatically "safest". The original version check (entry 2) looked at compatibility but not release age.
+
+### 7. A safety guard the agent respected (judgment)
+
+- **What happened:** The first Playwright setup used `prisma migrate reset --force` to prepare its database. Prisma detected an AI agent and refused, asking for the user's explicit consent before a destructive database action.
+- **Agent decision:** Did not bypass the guard. The target was a throwaway `e2e.db`, but the better design was non-destructive anyway: the e2e setup now deletes only its own `e2e.db` file and applies migrations with `prisma migrate deploy`, the same approach the API tests use. The developer's `dev.db` is never touched by tests.
+
+### 8. Visual review of screenshots (verification)
+
+- **Agent:** Had the Playwright test save screenshots, then looked at them rather than trusting green tests.
+- **Bug found:** On the phone screenshot, the page heading showed a green focus box. The page moves focus to the heading for screen readers, and the global `:focus-visible` style (unlayered CSS) was overriding Tailwind v4's layered `outline-none`.
+- **Fix:** Moved the rule into `@layer base` and excluded `tabindex="-1"` elements. Reran the e2e test and confirmed in the new screenshot that the box was gone.
+
+### 9. Independent agent review (review)
+
+- **Agent:** A separate review agent was given the business rules and the API code, but not the main agent's own conclusions, and asked for verified findings only.
+
+  Prompt excerpt:
+
+  > Look for: ways a homeowner could read or change another household's data, ways a non-staff user could change status, ways to skip or reverse a status, missing audit rows, information leaks ... Only report things you have verified by reading the code; say explicitly if something is a guess.
+
+  Output excerpt:
+
+  > I found nothing serious. The core business rules are enforced correctly ...
+  >
+  > 1. **Bearer tokens are written to the logs (medium).** app.ts:30 uses `pinoHttp()` with no redaction ...
+
+- **What happened to each finding:**
+
+  | Finding                                     | Decision                                                                                                                                   | Verification                                                                           |
+  | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+  | Tokens logged by pino-http                  | **Accepted.** Redacted `req.headers.authorization`.                                                                                        | Reviewer traced the serializer source. Fix is a one-line config change.                |
+  | Body-parser errors return 500               | **Accepted.** 4xx errors pass through, and 413 has its own code.                                                                           | New test. **Without the fix it failed** (server returned 500). With the fix it passed. |
+  | `JWT_EXPIRES_IN` not validated              | **Accepted.** Must be a number plus s, m, h, or d.                                                                                         | Env schema rejects bad values at startup.                                              |
+  | Password has no max length                  | **Accepted.** Capped at 72 (bcrypt's limit).                                                                                               | Shared schema, used by both UI and API.                                                |
+  | Token can't be revoked, unused `role` claim | **Changed.** Removed the misleading claim, but revocation was **not** built (out of scope for a demo). Documented in the README.           | New test: a role change in the database removes staff rights from an existing token.   |
+  | Rate limit behind a proxy                   | **Rejected for now.** It depends on deployment, and there is none. Documented as a known issue.                                            | Not applicable                                                                         |
+  | Untested behaviors                          | **Accepted.** Added 7 tests: oversized body, 3 malformed auth headers, homeowner without a household, role change, login rate limit (429). | 41 of 41 API tests pass.                                                               |
+
+- **Agent self-correction while adding those tests:** Reading its own new test back, the agent saw that the "role change" test requested a fresh token _after_ the change, so it did not test what its comment claimed. Fixed it to use the token issued while the user was still staff.
+
+## One suggestion explained in detail: ORM choice (changed by the developer)
+
+The agent recommended **Drizzle**, because tests could use an in-memory SQLite database per test file. The developer chose **Prisma**. The agent accepted that and adapted: tests use a SQLite file rebuilt from the real migrations before the run, reseeded before each test, with test files run one at a time. **Verification:** the full suite runs from a fresh clone (`pnpm install`, `pnpm db:setup`, `pnpm test`: 56 passed). The deliberate break-the-code check in entry 4 shows the tests catch real access bugs. The cost is speed: the API suite takes about 20 seconds instead of a few.
+
+## Summary: who did what
+
+| Category                  | What                                                                                                                                                                                                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Agent work**            | All code, tests, configuration, and first drafts of the plan, emails, README, and this log. Ran every check before each commit, and made the commits.                                                                                                                                                   |
+| **Agent review**          | A separate review agent audited the API cold. The main agent also reviewed screenshots and its own test code.                                                                                                                                                                                           |
+| **Human decisions**       | Stack (React, TypeScript, Zod, Zustand, React Hook Form, Tailwind, Express, SQLite, JWT), Turborepo, **Prisma over the agent's Drizzle recommendation**, keeping the client brief out of the public repo, the commit policy (commit after each green step, never push), and approving the kickoff plan. |
+| **Human review**          | _To be completed by the developer:_ which diffs you read, what you tested by hand in the browser, and anything you questioned or changed.                                                                                                                                                               |
+| **Tests actually run**    | `pnpm typecheck`, `pnpm lint`, `pnpm test` (5 + 41 + 10 = 56 passed), `pnpm test:e2e` (2 passed in Chrome), a curl smoke test of the running API, a fresh-clone setup test, and two deliberate break-the-code checks. All on 2026-12-10, macOS, Node 22.23.2.                                           |
+| **Remaining assumptions** | Priority levels are Low, Medium, High, and Urgent. No cancel or edit after submitting. Complete is final. One homeowner per household in the seed data. Local review only. CI on GitHub has not run yet because the repository has not been pushed.                                                     |

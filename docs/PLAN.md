@@ -10,10 +10,10 @@ Homeowners submit home-help requests and track progress. Staff review all reques
 
 Turborepo monorepo with pnpm workspaces.
 
-| Package | Purpose |
-|---|---|
-| `apps/web` | React + TypeScript frontend (Vite) |
-| `apps/api` | Express 5 API with Prisma and SQLite |
+| Package           | Purpose                                                   |
+| ----------------- | --------------------------------------------------------- |
+| `apps/web`        | React + TypeScript frontend (Vite)                        |
+| `apps/api`        | Express 5 API with Prisma and SQLite                      |
 | `packages/shared` | Zod schemas, enums, status transition rules, shared types |
 
 The shared package means the frontend and backend use the same validation and the same status rules.
@@ -39,15 +39,15 @@ Seed: two households, one homeowner each, one staff user, and a few sample reque
 
 ## API
 
-| Method | Path | Who | Notes |
-|---|---|---|---|
-| POST | `/api/auth/login` | Public | Returns `{ token, user }` |
-| GET | `/api/auth/me` | Signed in | Current user |
-| GET | `/api/requests?status=` | Signed in | Homeowners see their household only |
-| POST | `/api/requests` | Homeowner | Staff receive 403 |
-| GET | `/api/requests/:id` | Signed in | Includes history. Other households receive 404. |
-| PATCH | `/api/requests/:id/status` | Staff | Body `{ status }`. Next step only, otherwise 409. |
-| GET | `/api/health` | Public | Health check |
+| Method | Path                       | Who       | Notes                                             |
+| ------ | -------------------------- | --------- | ------------------------------------------------- |
+| POST   | `/api/auth/login`          | Public    | Returns `{ token, user }`                         |
+| GET    | `/api/auth/me`             | Signed in | Current user                                      |
+| GET    | `/api/requests?status=`    | Signed in | Homeowners see their household only               |
+| POST   | `/api/requests`            | Homeowner | Staff receive 403                                 |
+| GET    | `/api/requests/:id`        | Signed in | Includes history. Other households receive 404.   |
+| PATCH  | `/api/requests/:id/status` | Staff     | Body `{ status }`. Next step only, otherwise 409. |
+| GET    | `/api/health`              | Public    | Health check                                      |
 
 Error shape: `{ error: { code, message, details? } }`.
 
@@ -59,28 +59,28 @@ Seeded users with bcrypt-hashed passwords. Login returns a JWT (8-hour expiry). 
 
 ## Tests
 
-| Requirement | Test |
-|---|---|
-| Complete workflow | Homeowner creates, staff advances twice, history has three events with actors |
-| Invalid input | Missing, too long, or invalid fields return 400 |
-| Invalid transitions | Skips, backwards moves, and changes after Complete return 409 |
-| Cross-household access | Another homeowner gets 404 and never sees the request in their list |
-| Staff-only updates | Homeowner gets 403, no token gets 401 |
+| Requirement            | Test                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------- |
+| Complete workflow      | Homeowner creates, staff advances twice, history has three events with actors |
+| Invalid input          | Missing, too long, or invalid fields return 400                               |
+| Invalid transitions    | Skips, backwards moves, and changes after Complete return 409                 |
+| Cross-household access | Another homeowner gets 404 and never sees the request in their list           |
+| Staff-only updates     | Homeowner gets 403, no token gets 401                                         |
 
 ## Milestones
 
-| # | Milestone | Budget |
-|---|---|---|
-| M0 | Plan, kickoff, repo foundation | 20m |
-| M1 | Monorepo scaffold and tooling | 30m |
-| M2 | Shared package, Prisma schema, migration, seed | 35m |
-| M3 | Auth and requests API | 50m |
-| M4 | API tests | 35m |
-| | Midpoint update and scope-change response | 10m |
-| M5 | Frontend pages | 75m |
-| M6 | Frontend tests, accessibility, polish | 25m |
-| M7 | README, AI worklog, delivery note | 30m |
-| M8 | Loom recording | 30m |
+| #   | Milestone                                      | Budget |
+| --- | ---------------------------------------------- | ------ |
+| M0  | Plan, kickoff, repo foundation                 | 20m    |
+| M1  | Monorepo scaffold and tooling                  | 30m    |
+| M2  | Shared package, Prisma schema, migration, seed | 35m    |
+| M3  | Auth and requests API                          | 50m    |
+| M4  | API tests                                      | 35m    |
+|     | Midpoint update and scope-change response      | 10m    |
+| M5  | Frontend pages                                 | 75m    |
+| M6  | Frontend tests, accessibility, polish          | 25m    |
+| M7  | README, AI worklog, delivery note              | 30m    |
+| M8  | Loom recording                                 | 30m    |
 
 ## Commit policy
 

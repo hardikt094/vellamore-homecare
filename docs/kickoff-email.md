@@ -17,22 +17,26 @@ Homeowners will have one simple place to ask Vellamore for help with their home 
 ## What is included (scope)
 
 **Homeowners can:**
+
 - Sign in with a demo account
 - Submit a request with a title, description, and priority
 - See a list of their own requests, filter it by status, and open any request to see its details and history
 
 **Staff can:**
+
 - Sign in with a demo account
 - See requests from all homeowners and filter them by status
 - Move a request forward from **New** to **In progress** to **Complete**
 
 **Built-in safeguards:**
+
 - Homeowners can only ever see their own household's requests
 - Only staff can change a request's status, and only one step forward at a time
 - Requests are saved permanently, so nothing is lost if the app restarts
 - The app works on phones and desktops, and can be used with a keyboard and screen readers
 
 **Also included:**
+
 - Automated tests that check the full homeowner-to-staff workflow and the safeguards above
 - Setup instructions, demo sign-in details, and a written summary of decisions and known limitations
 - A log showing how I used AI coding tools and how I checked their work
@@ -42,15 +46,15 @@ Homeowners will have one simple place to ask Vellamore for help with their home 
 
 ## Plan and milestones
 
-| # | Milestone | What you will be able to see |
-|---|---|---|
-| 1 | Project setup | Project structure, sample accounts, and sample requests in place |
-| 2 | Request service and safeguards | The behind-the-scenes service that stores requests and enforces who can see and change what |
-| 3 | Automated checks | Tests confirming the workflow and safeguards work as intended |
-| — | **Midpoint update** | I will email you what works, what remains, any risks, and whether we are on track |
-| 4 | Homeowner and staff screens | The full experience: sign in, submit, view, filter, and update requests |
-| 5 | Polish and accessibility | Mobile layout, keyboard use, and clear messages for errors and empty lists |
-| 6 | Handoff | Instructions, summary of decisions, delivery note, and the recorded walkthrough |
+| #   | Milestone                      | What you will be able to see                                                                |
+| --- | ------------------------------ | ------------------------------------------------------------------------------------------- |
+| 1   | Project setup                  | Project structure, sample accounts, and sample requests in place                            |
+| 2   | Request service and safeguards | The behind-the-scenes service that stores requests and enforces who can see and change what |
+| 3   | Automated checks               | Tests confirming the workflow and safeguards work as intended                               |
+| —   | **Midpoint update**            | I will email you what works, what remains, any risks, and whether we are on track           |
+| 4   | Homeowner and staff screens    | The full experience: sign in, submit, view, filter, and update requests                     |
+| 5   | Polish and accessibility       | Mobile layout, keyboard use, and clear messages for errors and empty lists                  |
+| 6   | Handoff                        | Instructions, summary of decisions, delivery note, and the recorded walkthrough             |
 
 ## Effort and delivery
 
