@@ -1,13 +1,12 @@
 import { Link } from 'react-router';
 import { LogOut } from 'lucide-react';
 import { useAuthStore } from '../../features/auth/auth-store';
-import { useSignOut } from '../../features/auth/use-sign-out';
 import { Button } from '../ui';
 import { BrandLogo } from './BrandLogo';
 
 export function AppHeader() {
   const user = useAuthStore((s) => s.user);
-  const signOut = useSignOut();
+  const signOut = useAuthStore((s) => s.signOut);
 
   return (
     <header className="border-b border-slate-200 bg-white">

@@ -1,17 +1,23 @@
 import { z } from 'zod';
-import { PRIORITIES, ROLES, STATUSES } from './enums';
+import { PRIORITIES, STATUSES } from './enums';
 
 export const TITLE_MAX = 120;
 export const DESCRIPTION_MAX = 2000;
+export const EMAIL_MAX = 254;
+export const PASSWORD_MIN = 8;
+
+const emailField = z
+  .string({ error: 'Email is required' })
+  .trim()
+  .toLowerCase()
+  .email('Enter a valid email address')
+  .max(EMAIL_MAX, 'Email is too long');
 
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email('Enter a valid email address'),
-  password: z.string().min(1, 'Enter your password').max(72, 'Password is too long'),
+  email: emailField,
+  password: z.string({ error: 'Password is required' }).min(1, 'Enter your password'),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
-
-export const PASSWORD_MIN = 8;
-export const PASSWORD_MAX = 72; // bcrypt only uses the first 72 bytes
 
 /** What the API accepts. Role and household are never taken from the client. */
 export const registerSchema = z.object({
@@ -20,12 +26,7 @@ export const registerSchema = z.object({
     .trim()
     .min(2, 'Full name must be at least 2 characters')
     .max(80, 'Full name must be 80 characters or fewer'),
-  email: z
-    .string({ error: 'Email is required' })
-    .trim()
-    .toLowerCase()
-    .email('Enter a valid email address')
-    .max(254, 'Email is too long'),
+  email: emailField,
   address: z
     .string({ error: 'Home address is required' })
     .trim()
@@ -33,14 +34,15 @@ export const registerSchema = z.object({
     .max(120, 'Home address must be 120 characters or fewer'),
   password: z
     .string({ error: 'Password is required' })
-    .min(PASSWORD_MIN, `Password must be at least ${PASSWORD_MIN} characters`)
-    .max(PASSWORD_MAX, `Password must be ${PASSWORD_MAX} characters or fewer`),
+    .min(PASSWORD_MIN, `Password must be at least ${PASSWORD_MIN} characters`),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 /** The form adds a confirmation field, checked in the browser only. */
 export const registerFormSchema = registerSchema
-  .extend({ confirmPassword: z.string().min(1, 'Confirm your password') })
+  .extend({
+    confirmPassword: z.string({ error: 'Confirm your password' }).min(1, 'Confirm your password'),
+  })
   .refine((values) => values.password === values.confirmPassword, {
     message: 'Passwords do not match',
     path: ['confirmPassword'],
@@ -65,11 +67,9 @@ export type CreateRequestInput = z.infer<typeof createRequestSchema>;
 export const updateStatusSchema = z.object({
   status: z.enum(STATUSES, { error: 'Status must be NEW, IN_PROGRESS, or COMPLETE' }),
 });
-export type UpdateStatusInput = z.infer<typeof updateStatusSchema>;
 
 export const listRequestsQuerySchema = z.object({
-  status: z.enum(STATUSES).optional(),
+  status: z
+    .enum(STATUSES, { error: 'Status filter must be NEW, IN_PROGRESS, or COMPLETE' })
+    .optional(),
 });
-export type ListRequestsQuery = z.infer<typeof listRequestsQuerySchema>;
-
-export const roleSchema = z.enum(ROLES);

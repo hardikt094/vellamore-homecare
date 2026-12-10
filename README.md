@@ -24,12 +24,12 @@ Open http://localhost:5173 and sign in with a demo account (the sign-in page has
 | Bob, homeowner (48 Oak Avenue)     | `bob@example.com`   | `Password123!` | Create and view his household's requests |
 | Sam, staff                         | `staff@example.com` | `Password123!` | View all requests and change status      |
 
-To start over with fresh demo data: `pnpm db:reset`.
+`pnpm db:setup` is safe to run again: seeding only adds data, and it skips the demo data if the demo accounts already exist, so accounts you registered are kept. To start over with fresh demo data, run `pnpm db:reset`. **It deletes everything**, including registered accounts.
 
 ## Tests
 
 ```bash
-pnpm test          # shared rules, API, and web component tests (79 tests)
+pnpm test          # shared rules, API, and web component tests (94 tests)
 pnpm test:e2e      # Playwright end-to-end tests in Google Chrome (3 tests)
 pnpm typecheck     # TypeScript, all packages
 pnpm lint          # ESLint, including accessibility rules
@@ -39,24 +39,26 @@ pnpm lint          # ESLint, including accessibility rules
 
 ### Actual results (2026-12-10, macOS, Node 22.23.2)
 
-| Suite                                                                   | Result                           |
-| ----------------------------------------------------------------------- | -------------------------------- |
-| Shared status rules and schemas                                         | 5 passed (5)                     |
-| API: workflow, validation, transitions, access, hardening, registration | 53 passed (53) in 6 files        |
-| Web components, layout, and route guards                                | 21 passed (21) in 4 files        |
-| End-to-end (real Chrome, real API and database)                         | 3 passed (3)                     |
-| `pnpm typecheck` / `pnpm lint`                                          | 3 of 3 packages pass, 0 warnings |
+| Suite                                                                         | Result                           |
+| ----------------------------------------------------------------------------- | -------------------------------- |
+| Shared status rules and schemas                                               | 11 passed (11) in 2 files        |
+| API: workflow, validation, transitions, access, hardening, registration, seed | 59 passed (59) in 7 files        |
+| Web components, layout, route guards, and API client session handling         | 24 passed (24) in 5 files        |
+| End-to-end (real Chrome, real API and database)                               | 3 passed (3)                     |
+| `pnpm typecheck` / `pnpm lint`                                                | 3 of 3 packages pass, 0 warnings |
 
 How the brief's required checks map to tests:
 
-| Required                      | Where                                                                                                   |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Complete workflow             | `apps/api/test/workflow.test.ts` and `apps/web/e2e/workflow.spec.ts`                                    |
-| Invalid input                 | `apps/api/test/validation.test.ts` (11 cases) and `RequestForm.test.tsx`                                |
-| Invalid status transitions    | `apps/api/test/transitions.test.ts`: all 7 invalid moves return 409 and change nothing                  |
-| Cross-household access denial | `apps/api/test/access.test.ts` and the end-to-end test (direct link returns "not found")                |
-| Staff-only updates            | `apps/api/test/access.test.ts` and `hardening.test.ts` (a role change takes effect on the next request) |
-| Registration (added scope)    | `apps/api/test/register.test.ts`, `RegisterPage.test.tsx`, and the end-to-end registration test         |
+| Required                        | Where                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Complete workflow               | `apps/api/test/workflow.test.ts` and `apps/web/e2e/workflow.spec.ts`                                    |
+| Invalid input                   | `apps/api/test/validation.test.ts` (11 cases) and `RequestForm.test.tsx`                                |
+| Invalid status transitions      | `apps/api/test/transitions.test.ts`: all 7 invalid moves return 409 and change nothing                  |
+| Cross-household access denial   | `apps/api/test/access.test.ts` and the end-to-end test (direct link returns "not found")                |
+| Staff-only updates              | `apps/api/test/access.test.ts` and `hardening.test.ts` (a role change takes effect on the next request) |
+| Registration (added scope)      | `apps/api/test/register.test.ts`, `RegisterPage.test.tsx`, and the end-to-end registration test         |
+| Seed never deletes data         | `apps/api/test/seed.test.ts`                                                                            |
+| Cached data cleared on sign-out | `apps/web/src/lib/api-client.test.ts` and `apps/web/src/app/layout.test.tsx`                            |
 
 To confirm the access tests really protect the rules, the household filter and the staff-only check were temporarily removed: 5 tests failed, then all passed again once the code was restored. See [AI_WORKLOG.md](AI_WORKLOG.md).
 
@@ -89,9 +91,9 @@ apps/web/src/
     form/          TextField (label, hint, and error wiring)
     ui/            Button, Card, PageHeading, and loading/error/empty states
   features/
-    auth/          sign-in and register pages, session store, useSignOut
+    auth/          sign-in and register pages, session store
     requests/      list, new, and detail pages, form, badges, filter, API hooks
-  lib/             API client and date formatting
+  lib/             API client, query client (drops cached data when the user changes), date formatting
 ```
 
 Shared building blocks live in `components/`. Anything specific to one feature lives inside that feature. Signed-in pages render inside `AppLayout` (skip link, header, and main region). The sign-in and register pages share `AuthLayout`.
@@ -132,15 +134,16 @@ All responses are JSON. Errors always look like `{ "error": { "code", "message",
 
 ### Authentication and authorization
 
-- **Sign-in:** demo users are seeded with bcrypt-hashed passwords. Login returns a signed JWT (HS256, 8 hours) that holds only the user's id.
-- **Registration:** anyone can create an account. The server always makes it a `HOMEOWNER` and always creates a **new household** from the entered address, in one transaction. Role or household values sent by the client are ignored, and typing an existing address creates a separate household, so a new account can never see someone else's requests. Passwords must be 8 to 72 characters and are stored as bcrypt hashes. A duplicate email returns 409 "An account with this email already exists." After registering, the user goes to the sign-in page with their email filled in; they are not signed in automatically.
+- **Sign-in:** passwords are stored as bcrypt hashes (see registration below). Login returns a signed JWT (HS256, 8 hours) that holds only the user's id.
+- **Registration:** anyone can create an account. The server always makes it a `HOMEOWNER` and always creates a **new household** from the entered address, in one transaction. Role or household values sent by the client are ignored, and typing an existing address creates a separate household, so a new account can never see someone else's requests. Passwords must be at least 8 characters, with no maximum. They are hashed with SHA-256 and then bcrypt, because bcrypt alone ignores everything after the first 72 bytes. A duplicate email returns 409 "An account with this email already exists." After registering, the user goes to the sign-in page with their email filled in; they are not signed in automatically.
 - **Every request** verifies the token and then **loads the user from the database**, so role and household always come from the current record. Changing a user's role takes effect immediately, and a forged role claim does nothing.
 - **Rules are enforced in the API.** The UI hides buttons for convenience, but the API is the security boundary:
   - Homeowners are scoped to their household in one place (`visibleTo()` in `requests.service.ts`) used by both list and detail.
   - Another household's request returns **404, the same as a missing one**, so request IDs cannot be probed.
   - Only staff can change status (`requireRole('STAFF')`), and the service refuses creation by anyone without a household.
 - **Status changes** run in a database transaction: read the current status, check `canTransition`, update with a condition on the old status, and write the audit row. Two simultaneous updates cannot both succeed.
-- **Session in the browser:** the token is kept in `sessionStorage` (it survives a reload and ends when the tab closes). On any 401, the app signs out.
+- **Session in the browser:** the token is kept in `sessionStorage` (it survives a reload and ends when the tab closes). A 401 signs out the session that made the call; a late reply from an earlier session never signs out someone who has signed in since. Whenever the signed-in user changes (sign-out, an expired session, or a different account signing in), all cached request data is cleared, so the next person on that tab never sees the previous user's requests.
+- **Demo data:** seeding only adds rows, in one transaction. The function that deletes all data exists only for the API tests and refuses to run unless `NODE_ENV` is `test`, so it cannot wipe a development or production database.
 - **Other protections:** login rate limit (20 attempts per 15 minutes), helmet headers, a 20 KB body limit, tokens redacted from logs, a generic message for a wrong email or password, and similar timing whether or not the email exists.
 
 ### Key design tradeoffs
@@ -168,7 +171,7 @@ Every field has a visible label. Errors are linked with `aria-describedby` and a
 - **Rate limit behind a proxy:** the login limit keys on IP and `trust proxy` isn't set. Behind a load balancer, all users could share one limit.
 - **No pagination:** the list loads every request the user can see. Fine for a demo, not for thousands of requests.
 - **The "conflict" branch of a status update isn't directly tested.** SQLite runs transactions one after another, so the simultaneous-update test is caught by the transition rule (409 `INVALID_TRANSITION`) before reaching the conditional update (409 `CONFLICT`). The branch matters on databases with real concurrency.
-- **End-to-end tests need Google Chrome** and aren't run in CI. CI runs typecheck, lint, and the 79 unit, component, and API tests.
+- **End-to-end tests need Google Chrome** and aren't run in CI. CI runs typecheck, lint, and the 94 unit, component, and API tests.
 - **Times show in the viewer's time zone**, formatted in US English.
 
 ## Time spent

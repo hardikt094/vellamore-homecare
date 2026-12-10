@@ -1,5 +1,4 @@
 import { Router, type RequestHandler } from 'express';
-import bcrypt from 'bcryptjs';
 import {
   loginSchema,
   registerSchema,
@@ -10,12 +9,10 @@ import {
 import type { PrismaClient } from '../../db/client';
 import { Prisma } from '../../generated/prisma/client.ts';
 import { AppError } from '../../lib/errors';
+import { DUMMY_HASH, hashPassword, verifyPassword } from '../../lib/passwords';
 import { parseOrThrow } from '../../lib/validate';
 import { signToken, type TokenConfig } from '../../lib/tokens';
 import { currentUser } from '../../middleware/auth';
-
-// Compared against when the email is unknown, so both paths take similar time.
-const DUMMY_HASH = bcrypt.hashSync('timing-safe-dummy-password', 10);
 
 const emailTaken = () =>
   new AppError(409, 'EMAIL_TAKEN', 'An account with this email already exists.', {
@@ -50,7 +47,7 @@ export function authRoutes(deps: {
       throw emailTaken();
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    const passwordHash = await hashPassword(password);
     try {
       const user = await deps.prisma.$transaction(async (tx) => {
         const household = await tx.household.create({ data: { name: address } });
@@ -73,7 +70,7 @@ export function authRoutes(deps: {
     const { email, password } = parseOrThrow(loginSchema, req.body);
 
     const user = await deps.prisma.user.findUnique({ where: { email } });
-    const passwordOk = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+    const passwordOk = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || !passwordOk) {
       throw new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
     }

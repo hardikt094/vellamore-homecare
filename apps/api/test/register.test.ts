@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { bearer, setupTestApp } from './helpers';
@@ -99,7 +100,6 @@ describe('self-registration', () => {
     ['invalid email', { email: 'not-an-email' }, 'email'],
     ['missing address', { address: ' ' }, 'address'],
     ['short password', { password: 'short' }, 'password'],
-    ['password over 72 characters', { password: 'x'.repeat(73) }, 'password'],
   ])('rejects %s and saves nothing', async (_label, override, field) => {
     const usersBefore = await ctx.prisma.user.count();
     const householdsBefore = await ctx.prisma.household.count();
@@ -117,5 +117,40 @@ describe('self-registration', () => {
     const user = await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'dana@example.com' } });
     expect(user.passwordHash).not.toContain(newUser.password);
     expect(user.passwordHash).toMatch(/^\$2[aby]\$10\$/);
+  });
+});
+
+describe('long passwords', () => {
+  // bcrypt alone ignores everything after byte 72, so these two would be the same password.
+  const sharedStart = 'p'.repeat(80);
+  const longPassword = `${sharedStart}-first-ending`;
+  const sameStartPassword = `${sharedStart}-other-ending`;
+
+  const login = (email: string, password: string) =>
+    request(ctx.app).post('/api/auth/login').send({ email, password });
+
+  it('accepts a password longer than 72 characters and uses all of it', async () => {
+    expect((await register({ ...newUser, password: longPassword })).status).toBe(201);
+
+    await signIn(newUser.email, longPassword);
+    expect((await login(newUser.email, sameStartPassword)).status).toBe(401);
+  });
+
+  it('counts every character, including accented letters and emoji', async () => {
+    const password = 'é🔑'.repeat(40);
+    expect((await register({ ...newUser, password })).status).toBe(201);
+
+    await signIn(newUser.email, password);
+    expect((await login(newUser.email, `${password.slice(0, -2)}xx`)).status).toBe(401);
+  });
+
+  it('still signs in accounts whose hash was made before pre-hashing', async () => {
+    await ctx.prisma.user.update({
+      where: { email: 'alice@example.com' },
+      data: { passwordHash: await bcrypt.hash('an-older-password', 10) },
+    });
+
+    await signIn('alice@example.com', 'an-older-password');
+    expect((await login('alice@example.com', 'a-wrong-password')).status).toBe(401);
   });
 });

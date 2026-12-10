@@ -3,7 +3,7 @@ import { afterAll, beforeEach } from 'vitest';
 import type { CreateRequestInput, RequestDetailDto } from '@vellamore/shared';
 import { createApp } from '../src/app';
 import { createPrismaClient } from '../src/db/client';
-import { DEMO_PASSWORD, DEMO_USERS, seedDatabase } from '../src/db/seed-data';
+import { DEMO_PASSWORD, DEMO_USERS, resetDatabase, seedDatabase } from '../src/db/seed-data';
 
 type DemoUser = keyof typeof DEMO_USERS;
 
@@ -51,6 +51,7 @@ export function setupTestApp() {
   };
 
   beforeEach(async () => {
+    await resetDatabase(prisma);
     ctx.seed = await seedDatabase(prisma);
   });
 

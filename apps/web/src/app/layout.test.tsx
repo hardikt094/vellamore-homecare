@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { PublicUser } from '@vellamore/shared';
 import { AppLayout } from '../components/layout/AppLayout';
 import { useAuthStore } from '../features/auth/auth-store';
+import { queryClient as appQueryClient } from '../lib/query-client';
 import { alice, staff } from '../test/utils';
 import { GuestOnly, RequireAuth, RequireHomeowner } from './guards';
 
@@ -51,14 +52,13 @@ describe('AppLayout and AppHeader', () => {
   });
 
   it('signing out ends the session, clears cached data, and returns to sign-in', async () => {
-    const queryClient = new QueryClient();
-    queryClient.setQueryData(['requests', 'list', 'ALL'], [{ id: 'cached' }]);
-    renderAt('/requests', alice, queryClient);
+    renderAt('/requests', alice, appQueryClient);
+    appQueryClient.setQueryData(['requests', 'list', 'ALL'], [{ id: 'cached' }]);
 
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(useAuthStore.getState().token).toBeNull();
-    expect(queryClient.getQueryData(['requests', 'list', 'ALL'])).toBeUndefined();
+    expect(appQueryClient.getQueryData(['requests', 'list', 'ALL'])).toBeUndefined();
     expect(await screen.findByText('Sign-in page')).toBeInTheDocument();
   });
 });

@@ -43,8 +43,12 @@ export async function api<T>(path: string, { method = 'GET', body }: ApiOptions 
 
   if (!response.ok) {
     const error = (data as ApiErrorBody | null)?.error;
-    // An expired or invalid session signs the user out so they can sign in again.
-    if (response.status === 401 && token) useAuthStore.getState().signOut();
+    // An expired or invalid session signs the user out so they can sign in again. Only end the
+    // session that made this call: a late reply must not sign out someone who signed in since.
+    // Signing out also clears cached query data (see lib/query-client.ts).
+    if (response.status === 401 && token && useAuthStore.getState().token === token) {
+      useAuthStore.getState().signOut();
+    }
     throw new ApiError(
       response.status,
       error?.code ?? 'INTERNAL_ERROR',

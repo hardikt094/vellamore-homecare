@@ -3,7 +3,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from 'react-router';
 import {
-  PASSWORD_MAX,
   PASSWORD_MIN,
   registerFormSchema,
   type RegisterFormInput,
@@ -95,7 +94,7 @@ export function RegisterPage() {
         <TextField
           id="password"
           label="Password"
-          hint={`${PASSWORD_MIN} to ${PASSWORD_MAX} characters.`}
+          hint={`At least ${PASSWORD_MIN} characters.`}
           type="password"
           autoComplete="new-password"
           error={errors.password}
