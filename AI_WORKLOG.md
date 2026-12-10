@@ -158,7 +158,7 @@ Output excerpt:
 
 ### 13. Pagination (planning, human approval, implementation)
 
-- **Human:** Asked for pagination, with a plan to approve before any code. Asked that the time estimate stay unchanged.
+- **Human:** Asked for pagination, with a plan to approve before any code.
 - **Agent:** Proposed a plan with four decisions and a recommendation for each. **The developer accepted all four:** page numbers (Previous and Next with "Page X of Y") instead of "Load more", a fixed page size of 20 (the API accepts up to 50), no change to the demo seed, and no new database index for now. **The developer later changed the default page size from 20 to 5**, so paging shows up sooner. The agent then made the API tests derive their expected totals from the shared constant, after three tests that assumed 20 failed.
 - **Agent, implementation:** `page` and `pageSize` were added to the shared list schema, so the API and the page use one definition. The API returns `{ requests, page, pageSize, total, totalPages }`, reading the count and the page in one transaction with the same household scope. Rows are ordered by created date with the id as a tie-breaker, because seeded rows can share a timestamp. On the web, the page lives in the URL next to the filter, a filter change goes back to page 1, focus returns to the heading after a page change, the live region reads "Showing 21–40 of 45 requests", and a link past the last page shows the last page instead.
 - **Verification:** 20 new tests:

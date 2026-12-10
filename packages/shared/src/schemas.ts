@@ -34,6 +34,8 @@ export const registerSchema = z.object({
     .trim()
     .min(3, 'Home address must be at least 3 characters')
     .max(120, 'Home address must be 120 characters or fewer'),
+  // No maximum on purpose: the API hashes with SHA-256 before bcrypt (apps/api/src/lib/passwords.ts),
+  // so bcrypt's 72-byte limit never truncates a password. The 20 KB body limit caps the size.
   password: z
     .string({ error: 'Password is required' })
     .min(PASSWORD_MIN, `Password must be at least ${PASSWORD_MIN} characters`),

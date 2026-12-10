@@ -131,7 +131,7 @@ All responses are JSON. Errors always look like `{ "error": { "code", "message",
 | PATCH  | `/api/requests/:id/status`        | Staff     | `{ request }` with history                                                         | 400, 401, 403, 404, 409 |
 | GET    | `/api/health`                     | Anyone    | `{ status: "ok" }`                                                                 |                         |
 
-The list is paged: `page` starts at 1 and `pageSize` defaults to 5 (maximum 50). Requests are ordered newest first, with the id as a tie-breaker so no request repeats or goes missing between pages. The total uses the same household scope as the rows, so a homeowner's total never counts other households. A page past the end returns an empty list with the real total.
+The list is paged: `page` starts at 1 and `pageSize` defaults to 5 (maximum 50). Requests are ordered newest first, with the id as a tie-breaker so the order is stable when two requests share a creation time. Paging uses an offset, so if a request is created, or changes status under a status filter, while someone is paging, later rows can shift by one and a request may repeat or be skipped between pages (see the tradeoffs below). The total uses the same household scope as the rows, so a homeowner's total never counts other households. A page past the end returns an empty list with the real total.
 
 `PATCH` takes `{ "status": "IN_PROGRESS" }`. The client names the target status rather than saying "advance", so a double click cannot skip a step: the second click gets a 409.
 
@@ -151,16 +151,16 @@ The list is paged: `page` starts at 1 and `pageSize` defaults to 5 (maximum 50).
 
 ### Key design tradeoffs
 
-| Decision                                 | Why                                                          | Cost                                                                                                                        |
-| ---------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Bearer token in `sessionStorage`         | Simple, easy to test, no CSRF handling needed                | Readable by scripts if the page ever had an XSS bug. Production should use an httpOnly cookie.                              |
-| No refresh tokens or server-side logout  | Keeps auth small for a demo                                  | A stolen token works until it expires (8 hours). Deleting a user or changing their role does take effect immediately.       |
-| 404 instead of 403 for other households  | Doesn't reveal that a request exists                         | Slightly less specific error for the user                                                                                   |
-| Monorepo with a shared package           | One set of rules for UI and API                              | A little more setup than two separate apps                                                                                  |
-| SQLite                                   | Zero setup for reviewers                                     | Single writer, so not suited to many concurrent staff at scale. The Prisma schema moves to Postgres with a provider change. |
-| Prisma (developer's choice) over Drizzle | Familiar, mature migrations                                  | Tests use a SQLite file rebuilt from migrations, reseeded before each test, and run one file at a time                      |
-| Filter and page in the URL, not in state | Shareable links, the back button works                       | None meaningful                                                                                                             |
-| Page numbers, not a cursor               | "Page 2 of 5" fits the URL and suits working through a queue | A request completed while someone is paging can shift later rows by one. A cursor would avoid that at scale.                |
+| Decision                                 | Why                                                          | Cost                                                                                                                                                                              |
+| ---------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bearer token in `sessionStorage`         | Simple, easy to test, no CSRF handling needed                | Readable by scripts if the page ever had an XSS bug. Production should use an httpOnly cookie.                                                                                    |
+| No refresh tokens or server-side logout  | Keeps auth small for a demo                                  | A stolen token works until it expires (8 hours). Deleting a user or changing their role does take effect immediately.                                                             |
+| 404 instead of 403 for other households  | Doesn't reveal that a request exists                         | Slightly less specific error for the user                                                                                                                                         |
+| Monorepo with a shared package           | One set of rules for UI and API                              | A little more setup than two separate apps                                                                                                                                        |
+| SQLite                                   | Zero setup for reviewers                                     | Single writer, so not suited to many concurrent staff at scale.                                                                                                                   |
+| Prisma (developer's choice) over Drizzle | Familiar, mature migrations                                  | Tests use a SQLite file rebuilt from migrations, reseeded before each test, and run one file at a time                                                                            |
+| Filter and page in the URL, not in state | Shareable links, the back button works                       | None meaningful                                                                                                                                                                   |
+| Page numbers, not a cursor               | "Page 2 of 5" fits the URL and suits working through a queue | A request created, or changing status under a filter, while someone is paging can shift later rows by one, so a row may repeat or be skipped. A cursor would avoid that at scale. |
 
 ### Accessibility
 
@@ -174,7 +174,7 @@ Every field has a visible label. Errors are linked with `aria-describedby` and a
 - **One person per household:** each registration creates its own household. Family members can't share one yet (that needs an invitation flow).
 - **Rate limit behind a proxy:** the login limit keys on IP and `trust proxy` isn't set. Behind a load balancer, all users could share one limit.
 - **Pagination needs more than 5 requests to appear:** a page holds 5 and the seed has 3, so the page controls show up once 3 more requests are created (for example, by signing in as Alice and adding a few). The tests cover paging with 25 or more requests.
-- **No index for sorting by date yet:** SQLite handles this volume easily. An index on household and created date is the first step before moving to Postgres at scale.
+- **No index for sorting by date yet:** SQLite handles this volume easily. An index on household and created date is the first step at larger scale.
 - **The "conflict" branch of a status update isn't directly tested.** SQLite runs transactions one after another, so the simultaneous-update test is caught by the transition rule (409 `INVALID_TRANSITION`) before reaching the conditional update (409 `CONFLICT`). The branch matters on databases with real concurrency.
 - **End-to-end tests need Google Chrome** and aren't run in CI. CI runs typecheck, lint, and the 114 unit, component, and API tests.
 - **Times show in the viewer's time zone**, formatted in US English.
@@ -198,7 +198,7 @@ See [docs/TIME_LOG.md](docs/TIME_LOG.md) for the breakdown.
 
 1. **Production-grade sign-in:** email verification for new accounts, password reset, and a real identity provider or httpOnly session cookies with refresh and revocation.
 2. **Notify homeowners of status changes:** email first, then SMS once provider costs and consent are agreed (see the scope-change response in [docs/scope-update.md](docs/scope-update.md)).
-3. **Staff productivity:** search, sort by priority, staff notes on a status change, and a hosted staging environment with Postgres for stakeholder review.
+3. **Staff productivity:** search, sort by priority, staff notes on a status change, and a hosted staging environment for stakeholder review.
 
 ## Project documents
 
