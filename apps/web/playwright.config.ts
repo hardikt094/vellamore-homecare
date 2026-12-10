@@ -31,7 +31,8 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `pnpm exec vite --port ${WEB_PORT} --strictPort`,
+      // --bypass-lock: allow this test server while a normal `pnpm dev` is running.
+      command: `pnpm exec vite --port ${WEB_PORT} --strictPort --bypass-lock`,
       url: `http://localhost:${WEB_PORT}`,
       env: { API_PROXY_TARGET: `http://localhost:${API_PORT}` },
       reuseExistingServer: false,

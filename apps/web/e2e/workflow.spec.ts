@@ -92,3 +92,49 @@ test('works on a phone-sized screen and with the keyboard', async ({ page }) => 
   expect(overflow).toBe(false);
   await page.screenshot({ path: `${SHOTS}/4-staff-list-mobile.png`, fullPage: true });
 });
+
+test('a new homeowner registers, signs in, and staff can see their request', async ({ page }) => {
+  const email = `new.homeowner.${Date.now()}@example.com`;
+  const password = 'correct-horse-battery';
+  const title = 'Front door bell is silent';
+
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Create an account' }).click();
+  await expect(page).toHaveURL(/\/register$/);
+
+  // An existing email is refused on the email field.
+  await page.getByLabel('Full name').fill('Dana Lee');
+  await page.getByLabel('Email').fill('alice@example.com');
+  await page.getByLabel('Home address').fill('7 Birch Lane');
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByLabel('Confirm password').fill(password);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByText('An account with this email already exists.')).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/5-register-email-taken.png`, fullPage: true });
+
+  // A new email works and leads to sign-in, not straight into the app.
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('status')).toContainText('Your account has been created');
+  await expect(page.getByLabel('Email')).toHaveValue(email);
+  await page.screenshot({ path: `${SHOTS}/6-registered-sign-in.png`, fullPage: true });
+
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('No requests yet')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Create your first request' }).click();
+  await page.getByLabel(/Title/).fill(title);
+  await page
+    .getByLabel(/Description/)
+    .fill('Pressing the doorbell makes no sound inside the house.');
+  await page.getByRole('button', { name: 'Submit request' }).click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await signOut(page);
+
+  // Staff see it, labeled with the new household's address.
+  await signIn(page, 'staff@example.com');
+  const row = page.getByRole('link', { name: new RegExp(title) });
+  await expect(row).toContainText('7 Birch Lane');
+});
