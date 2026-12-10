@@ -13,6 +13,11 @@ export interface LoginResponse {
   user: PublicUser;
 }
 
+/** Registration does not sign the user in: they sign in afterwards. */
+export interface RegisterResponse {
+  user: PublicUser;
+}
+
 export interface UserSummary {
   id: string;
   name: string;
@@ -47,6 +52,7 @@ export const ERROR_CODES = [
   'VALIDATION_ERROR',
   'UNAUTHENTICATED',
   'INVALID_CREDENTIALS',
+  'EMAIL_TAKEN',
   'FORBIDDEN',
   'NOT_FOUND',
   'INVALID_TRANSITION',
