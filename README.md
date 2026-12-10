@@ -16,7 +16,7 @@ pnpm db:setup      # create apps/api/.env, build the SQLite database, add demo d
 pnpm dev           # API on http://localhost:4000, web app on http://localhost:5173
 ```
 
-Open http://localhost:5173 and sign in with a demo account. The sign-in page has buttons that fill these in.
+Open http://localhost:5173 and sign in with a demo account (the sign-in page has buttons that fill these in), or choose **Create an account** to register as a new homeowner.
 
 | Account                            | Email               | Password       | Can do                                   |
 | ---------------------------------- | ------------------- | -------------- | ---------------------------------------- |
@@ -29,8 +29,8 @@ To start over with fresh demo data: `pnpm db:reset`.
 ## Tests
 
 ```bash
-pnpm test          # shared rules, API, and web component tests (56 tests)
-pnpm test:e2e      # Playwright end-to-end tests in Google Chrome (2 tests)
+pnpm test          # shared rules, API, and web component tests (72 tests)
+pnpm test:e2e      # Playwright end-to-end tests in Google Chrome (3 tests)
 pnpm typecheck     # TypeScript, all packages
 pnpm lint          # ESLint, including accessibility rules
 ```
@@ -39,13 +39,13 @@ pnpm lint          # ESLint, including accessibility rules
 
 ### Actual results (2026-12-10, macOS, Node 22.23.2)
 
-| Suite                                                     | Result                           |
-| --------------------------------------------------------- | -------------------------------- |
-| Shared status rules and schemas                           | 5 passed (5)                     |
-| API: workflow, validation, transitions, access, hardening | 41 passed (41) in 5 files        |
-| Web components                                            | 10 passed (10) in 2 files        |
-| End-to-end (real Chrome, real API and database)           | 2 passed (2)                     |
-| `pnpm typecheck` / `pnpm lint`                            | 3 of 3 packages pass, 0 warnings |
+| Suite                                                                   | Result                           |
+| ----------------------------------------------------------------------- | -------------------------------- |
+| Shared status rules and schemas                                         | 5 passed (5)                     |
+| API: workflow, validation, transitions, access, hardening, registration | 53 passed (53) in 6 files        |
+| Web components                                                          | 14 passed (14) in 3 files        |
+| End-to-end (real Chrome, real API and database)                         | 3 passed (3)                     |
+| `pnpm typecheck` / `pnpm lint`                                          | 3 of 3 packages pass, 0 warnings |
 
 How the brief's required checks map to tests:
 
@@ -56,6 +56,7 @@ How the brief's required checks map to tests:
 | Invalid status transitions    | `apps/api/test/transitions.test.ts`: all 7 invalid moves return 409 and change nothing                  |
 | Cross-household access denial | `apps/api/test/access.test.ts` and the end-to-end test (direct link returns "not found")                |
 | Staff-only updates            | `apps/api/test/access.test.ts` and `hardening.test.ts` (a role change takes effect on the next request) |
+| Registration (added scope)    | `apps/api/test/register.test.ts`, `RegisterPage.test.tsx`, and the end-to-end registration test         |
 
 To confirm the access tests really protect the rules, the household filter and the staff-only check were temporarily removed: 5 tests failed, then all passed again once the code was restored. See [AI_WORKLOG.md](AI_WORKLOG.md).
 
@@ -99,21 +100,23 @@ Request   1──* StatusEvent *──1 User (actor)
 
 All responses are JSON. Errors always look like `{ "error": { "code", "message", "details?" } }`.
 
-| Method | Path                       | Who       | Success                                         | Errors                  |
-| ------ | -------------------------- | --------- | ----------------------------------------------- | ----------------------- |
-| POST   | `/api/auth/login`          | Anyone    | `{ token, user }`                               | 400, 401, 429           |
-| GET    | `/api/auth/me`             | Signed in | `{ user }`                                      | 401                     |
-| GET    | `/api/requests?status=NEW` | Signed in | `{ requests }` (homeowners: own household only) | 400, 401                |
-| POST   | `/api/requests`            | Homeowner | 201 `{ request }`                               | 400, 401, 403, 413      |
-| GET    | `/api/requests/:id`        | Signed in | `{ request }` with history                      | 401, 404                |
-| PATCH  | `/api/requests/:id/status` | Staff     | `{ request }` with history                      | 400, 401, 403, 404, 409 |
-| GET    | `/api/health`              | Anyone    | `{ status: "ok" }`                              |                         |
+| Method | Path                       | Who       | Success                                           | Errors                  |
+| ------ | -------------------------- | --------- | ------------------------------------------------- | ----------------------- |
+| POST   | `/api/auth/register`       | Anyone    | 201 `{ user }` (no token: the user then signs in) | 400, 409, 429           |
+| POST   | `/api/auth/login`          | Anyone    | `{ token, user }`                                 | 400, 401, 429           |
+| GET    | `/api/auth/me`             | Signed in | `{ user }`                                        | 401                     |
+| GET    | `/api/requests?status=NEW` | Signed in | `{ requests }` (homeowners: own household only)   | 400, 401                |
+| POST   | `/api/requests`            | Homeowner | 201 `{ request }`                                 | 400, 401, 403, 413      |
+| GET    | `/api/requests/:id`        | Signed in | `{ request }` with history                        | 401, 404                |
+| PATCH  | `/api/requests/:id/status` | Staff     | `{ request }` with history                        | 400, 401, 403, 404, 409 |
+| GET    | `/api/health`              | Anyone    | `{ status: "ok" }`                                |                         |
 
 `PATCH` takes `{ "status": "IN_PROGRESS" }`. The client names the target status rather than saying "advance", so a double click cannot skip a step: the second click gets a 409.
 
 ### Authentication and authorization
 
 - **Sign-in:** demo users are seeded with bcrypt-hashed passwords. Login returns a signed JWT (HS256, 8 hours) that holds only the user's id.
+- **Registration:** anyone can create an account. The server always makes it a `HOMEOWNER` and always creates a **new household** from the entered address, in one transaction. Role or household values sent by the client are ignored, and typing an existing address creates a separate household, so a new account can never see someone else's requests. Passwords must be 8 to 72 characters and are stored as bcrypt hashes. A duplicate email returns 409 "An account with this email already exists." After registering, the user goes to the sign-in page with their email filled in; they are not signed in automatically.
 - **Every request** verifies the token and then **loads the user from the database**, so role and household always come from the current record. Changing a user's role takes effect immediately, and a forged role claim does nothing.
 - **Rules are enforced in the API.** The UI hides buttons for convenience, but the API is the security boundary:
   - Homeowners are scoped to their household in one place (`visibleTo()` in `requests.service.ts`) used by both list and detail.
@@ -141,11 +144,14 @@ Every field has a visible label. Errors are linked with `aria-describedby` and a
 
 ## Known issues and limitations
 
-- **Not production auth:** demo accounts only, no sign-up, password reset, or token revocation (see tradeoffs).
+- **Not production auth:** no password reset or token revocation (see tradeoffs).
+- **No email verification:** anyone can register with any email address, including one they don't own. This must be added before real use.
+- **Registration reveals whether an email has an account** (the "already exists" message). This is a deliberate usability choice. With email verification in place, the response could be the same either way.
+- **One person per household:** each registration creates its own household. Family members can't share one yet (that needs an invitation flow).
 - **Rate limit behind a proxy:** the login limit keys on IP and `trust proxy` isn't set. Behind a load balancer, all users could share one limit.
 - **No pagination:** the list loads every request the user can see. Fine for a demo, not for thousands of requests.
 - **The "conflict" branch of a status update isn't directly tested.** SQLite runs transactions one after another, so the simultaneous-update test is caught by the transition rule (409 `INVALID_TRANSITION`) before reaching the conditional update (409 `CONFLICT`). The branch matters on databases with real concurrency.
-- **End-to-end tests need Google Chrome** and aren't run in CI. CI runs typecheck, lint, and the 56 unit and API tests.
+- **End-to-end tests need Google Chrome** and aren't run in CI. CI runs typecheck, lint, and the 72 unit and API tests.
 - **Times show in the viewer's time zone**, formatted in US English.
 
 ## Time spent
@@ -156,11 +162,12 @@ See [docs/TIME_LOG.md](docs/TIME_LOG.md) for the breakdown.
 | ----------------------------------------------------------------------------- | ------------------------------ |
 | Reading the brief and planning (with the developer)                           | 66 min                         |
 | Build, tests, review, fixes, and docs (agent, wall clock, 13:00 to 13:26 IST) | 26 min                         |
+| Self-registration, added after delivery (agent, 13:43 to 13:50 IST)           | 7 min                          |
 | Developer review, emails, and Loom                                            | _To be added by the developer_ |
 
 ## Next three priorities
 
-1. **Production-grade sign-in:** a real identity provider or httpOnly session cookies with refresh, revocation, and password reset.
+1. **Production-grade sign-in:** email verification for new accounts, password reset, and a real identity provider or httpOnly session cookies with refresh and revocation.
 2. **Notify homeowners of status changes:** email first, then SMS once provider costs and consent are agreed (see the scope-change response in [docs/midpoint-update.md](docs/midpoint-update.md)).
 3. **Staff productivity:** pagination, search, sort by priority, staff notes on a status change, and a hosted staging environment with Postgres for stakeholder review.
 
