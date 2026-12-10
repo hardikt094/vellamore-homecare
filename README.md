@@ -155,7 +155,7 @@ See [docs/TIME_LOG.md](docs/TIME_LOG.md) for the breakdown.
 | Activity                                                                      | Time                           |
 | ----------------------------------------------------------------------------- | ------------------------------ |
 | Reading the brief and planning (with the developer)                           | 66 min                         |
-| Build, tests, review, fixes, and docs (agent, wall clock, 13:00 to 13:30 IST) | 30 min                         |
+| Build, tests, review, fixes, and docs (agent, wall clock, 13:00 to 13:26 IST) | 26 min                         |
 | Developer review, emails, and Loom                                            | _To be added by the developer_ |
 
 ## Next three priorities

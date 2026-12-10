@@ -17,8 +17,8 @@ Agent time is the wall-clock time the AI agent spent writing code and running ch
 | Dependency release-age fix                     | 13:15 | 13:18 | 3       |                                                          |
 | End-to-end tests and visual fix                | 13:18 | 13:20 | 2       |                                                          |
 | Independent review and fixes                   | 13:20 | 13:24 | 4       |                                                          |
-| M7 README, worklog, delivery note              | 13:24 | 13:30 | 6       |                                                          |
-| **Agent total**                                |       |       | **96**  | 66 planning + 30 build (13:00 to 13:30)                  |
+| M7 README, worklog, delivery note              | 13:24 | 13:26 | 2       |                                                          |
+| **Agent total**                                |       |       | **92**  | 66 planning + 26 build (13:00 to 13:26)                  |
 | Developer review of code and app               |       |       |         | _To be filled in_                                        |
 | Sending kickoff, midpoint, and delivery emails |       |       |         | _To be filled in_                                        |
 | M8 Loom recording                              |       |       |         | _To be filled in_                                        |
