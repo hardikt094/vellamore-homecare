@@ -29,7 +29,7 @@ To start over with fresh demo data: `pnpm db:reset`.
 ## Tests
 
 ```bash
-pnpm test          # shared rules, API, and web component tests (72 tests)
+pnpm test          # shared rules, API, and web component tests (79 tests)
 pnpm test:e2e      # Playwright end-to-end tests in Google Chrome (3 tests)
 pnpm typecheck     # TypeScript, all packages
 pnpm lint          # ESLint, including accessibility rules
@@ -43,7 +43,7 @@ pnpm lint          # ESLint, including accessibility rules
 | ----------------------------------------------------------------------- | -------------------------------- |
 | Shared status rules and schemas                                         | 5 passed (5)                     |
 | API: workflow, validation, transitions, access, hardening, registration | 53 passed (53) in 6 files        |
-| Web components                                                          | 14 passed (14) in 3 files        |
+| Web components, layout, and route guards                                | 21 passed (21) in 4 files        |
 | End-to-end (real Chrome, real API and database)                         | 3 passed (3)                     |
 | `pnpm typecheck` / `pnpm lint`                                          | 3 of 3 packages pass, 0 warnings |
 
@@ -78,6 +78,23 @@ The **shared package** is the key design choice. The form validation and the API
 | Backend  | Express 5, Prisma 7 with the better-sqlite3 driver adapter, jsonwebtoken, bcryptjs, helmet, express-rate-limit, pino                                                               |
 | Testing  | Vitest, Supertest, React Testing Library, Playwright                                                                                                                               |
 | Tooling  | TypeScript 6 (strict), ESLint 9 with jsx-a11y, Prettier, GitHub Actions CI                                                                                                         |
+
+### Frontend structure
+
+```
+apps/web/src/
+  app/             App.tsx (routes only) and guards.tsx (RequireAuth, RequireHomeowner, GuestOnly)
+  components/
+    layout/        AppLayout, AppHeader, AuthLayout, BrandLogo, SkipLink
+    form/          TextField (label, hint, and error wiring)
+    ui/            Button, Card, PageHeading, and loading/error/empty states
+  features/
+    auth/          sign-in and register pages, session store, useSignOut
+    requests/      list, new, and detail pages, form, badges, filter, API hooks
+  lib/             API client and date formatting
+```
+
+Shared building blocks live in `components/`. Anything specific to one feature lives inside that feature. Signed-in pages render inside `AppLayout` (skip link, header, and main region). The sign-in and register pages share `AuthLayout`.
 
 ### Data model
 
@@ -151,7 +168,7 @@ Every field has a visible label. Errors are linked with `aria-describedby` and a
 - **Rate limit behind a proxy:** the login limit keys on IP and `trust proxy` isn't set. Behind a load balancer, all users could share one limit.
 - **No pagination:** the list loads every request the user can see. Fine for a demo, not for thousands of requests.
 - **The "conflict" branch of a status update isn't directly tested.** SQLite runs transactions one after another, so the simultaneous-update test is caught by the transition rule (409 `INVALID_TRANSITION`) before reaching the conditional update (409 `CONFLICT`). The branch matters on databases with real concurrency.
-- **End-to-end tests need Google Chrome** and aren't run in CI. CI runs typecheck, lint, and the 72 unit and API tests.
+- **End-to-end tests need Google Chrome** and aren't run in CI. CI runs typecheck, lint, and the 79 unit, component, and API tests.
 - **Times show in the viewer's time zone**, formatted in US English.
 
 ## Time spent
