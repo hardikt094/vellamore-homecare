@@ -35,7 +35,7 @@ export function authRoutes(deps: {
       householdId: user.householdId,
     };
     const body: LoginResponse = {
-      token: signToken(deps.tokens, { sub: user.id, role: user.role }),
+      token: signToken(deps.tokens, { sub: user.id }),
       user: publicUser,
     };
     res.json(body);

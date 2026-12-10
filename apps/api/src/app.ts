@@ -18,22 +18,31 @@ export interface AppOptions {
   corsOrigin: string;
   /** Disable logging and login rate limiting in tests. */
   isTest?: boolean;
+  /** Override for tests that check the login rate limit itself. */
+  loginRateLimit?: boolean;
 }
 
-export function createApp({ prisma, tokens, corsOrigin, isTest = false }: AppOptions) {
+export function createApp({
+  prisma,
+  tokens,
+  corsOrigin,
+  isTest = false,
+  loginRateLimit = !isTest,
+}: AppOptions) {
   const app = express();
 
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({ origin: corsOrigin }));
   app.use(express.json({ limit: '20kb' }));
-  if (!isTest) app.use(pinoHttp());
+  // Never write bearer tokens to the logs.
+  if (!isTest) app.use(pinoHttp({ redact: ['req.headers.authorization'] }));
 
   const auth = authenticate(prisma, tokens);
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 20,
-    skip: () => isTest,
+    skip: () => !loginRateLimit,
     handler: () => {
       throw new AppError(
         429,

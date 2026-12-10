@@ -1,18 +1,18 @@
 import jwt, { type SignOptions } from 'jsonwebtoken';
-import type { Role } from '@vellamore/shared';
 
 export interface TokenConfig {
   secret: string;
   expiresIn: string;
 }
 
+// The token carries only the user id. Role and household are loaded from the
+// database on every request, so a role change takes effect immediately.
 export interface TokenClaims {
   sub: string;
-  role: Role;
 }
 
 export function signToken(config: TokenConfig, claims: TokenClaims): string {
-  return jwt.sign({ role: claims.role }, config.secret, {
+  return jwt.sign({}, config.secret, {
     subject: claims.sub,
     expiresIn: config.expiresIn as SignOptions['expiresIn'],
     algorithm: 'HS256',
